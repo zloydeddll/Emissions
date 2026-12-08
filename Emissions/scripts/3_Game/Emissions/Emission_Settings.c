@@ -41,8 +41,8 @@ class EmissionSettings
 
 	// ---- weather on the server (everybody sees it) ----
 	bool ChangeWeather = true;          // dark overcast during the emission, back afterwards
-	float Overcast = 1.0;
-	float Fog = 0.15;
+	float WeatherOvercast = 1.0;
+	float WeatherFog = 0.15;
 
 	// ---- client look and sound ----
 	float EffectsStrength = 1.0;        // post effects multiplier, 0 = off
@@ -85,8 +85,8 @@ class EmissionSettings
 		WaveIntervalMax = Math.Max(WaveIntervalMin, WaveIntervalMax);
 		KnockoutChance = Math.Clamp(KnockoutChance, 0, 1);
 		MinHealth = Math.Clamp(MinHealth, 1, 100);
-		Overcast = Math.Clamp(Overcast, 0, 1);
-		Fog = Math.Clamp(Fog, 0, 1);
+		WeatherOvercast = Math.Clamp(WeatherOvercast, 0, 1);
+		WeatherFog = Math.Clamp(WeatherFog, 0, 1);
 		EffectsStrength = Math.Clamp(EffectsStrength, 0, 2);
 		SkyRed = Math.Clamp(SkyRed, 0, 2);
 		ShelterEffects = Math.Clamp(ShelterEffects, 0, 1);
