@@ -348,8 +348,8 @@ class Emission_Server
 		float total = m_Settings.WarningSeconds + m_Settings.RiseSeconds + m_Settings.PeakSeconds + m_Settings.FadeSeconds;
 		// darkens through the warning and the rise, then holds until the fading
 		float change = m_Settings.WarningSeconds + m_Settings.RiseSeconds;
-		w.GetOvercast().Set(Math.Max(m_OldOvercast, m_Settings.Overcast), change, total);
-		w.GetFog().Set(Math.Max(m_OldFog, m_Settings.Fog), change, total);
+		w.GetOvercast().Set(Math.Max(m_OldOvercast, m_Settings.WeatherOvercast), change, total);
+		w.GetFog().Set(Math.Max(m_OldFog, m_Settings.WeatherFog), change, total);
 	}
 
 	protected void WeatherOut()
