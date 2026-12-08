@@ -1,0 +1,171 @@
+// $profile:Emissions/settings.json — created with these defaults on the first start.
+// Missing fields keep their defaults, so the file can be shortened by hand.
+class EmissionSettings
+{
+	int Version = 1;
+	bool Enabled = true;                // false: no emission by schedule (the /emission command still works)
+
+	// ---- schedule: at most one emission per restart, at a random moment ----
+	float RestartMinutes = 240;         // how long the server runs between restarts
+	float ChancePerRestart = 1.0;       // 1 = every restart, 0.5 = every second one on average
+	float EarliestMinute = 20;          // never earlier than this after the start
+	float LatestMinutesBeforeRestart = 20; // never later than RestartMinutes minus this
+	int MiddleWeight = 2;               // 1 = any moment equally, 2 = more likely near the middle, 3+ = even more
+	float TestStartSeconds = 0;         // > 0: start the first emission so many seconds after the server start (testing)
+
+	// ---- phases, seconds ----
+	float WarningSeconds = 60;          // crows, hum, the KPK beeps: time to find a roof
+	float RiseSeconds = 30;             // the sky reddens, the shaking grows
+	float PeakSeconds = 120;            // full strength
+	float FadeSeconds = 40;             // dies down
+	float TickSeconds = 1.0;            // how often the server checks players during an emission
+
+	// ---- shelter: rays up from the head ----
+	float RoofCheckHeight = 30;         // metres up; something solid in between = a roof
+	int RoofSideRays = 4;               // slanted rays around the straight one (open walls let the emission in)
+	float RoofSideAngle = 35;           // their tilt from vertical, degrees
+	int RoofSideRaysNeeded = 3;         // how many of them must hit too
+	bool TreesAreShelter = false;       // trees and bushes do not cover
+
+	// ---- what happens outside ----
+	float ShockPerSecondRise = 1.0;     // shock damage per second while it rises (grows to this)
+	float ShockPerSecondPeak = 3.0;     // ... during the peak
+	float FirstWaveSeconds = 6;         // the first blast wave this many seconds into the peak
+	float WaveIntervalMin = 15;         // then a wave every so many seconds (random in between)
+	float WaveIntervalMax = 35;
+	float WaveShock = 30;               // shock of one wave (vanilla: unconscious when shock health drops to 25)
+	float KnockoutChance = 0.35;        // chance that a wave knocks an unsheltered player out at once
+	float HealthPerSecondPeak = 0;      // health damage per second during the peak, 0 = none
+	bool CanKill = false;               // false: health never goes below MinHealth from the emission
+	float MinHealth = 10;
+
+	// ---- weather on the server (everybody sees it) ----
+	bool ChangeWeather = true;          // dark overcast during the emission, back afterwards
+	float Overcast = 1.0;
+	float Fog = 0.15;
+
+	// ---- client look and sound ----
+	float EffectsStrength = 1.0;        // post effects multiplier, 0 = off
+	float SkyRed = 1.0;                 // how red the picture turns, 0 = not at all
+	float ShelterEffects = 0.45;        // under a roof the red and the shaking are weaker (share)
+	float ShakeStrength = 1.0;          // camera shaking, 0 = off
+	int CrowsCount = 8;                 // crows cawing around at the start of the warning
+	string HumSoundSet = "Emission_Hum_SoundSet";
+	string RoarSoundSet = "Emission_Roar_SoundSet";
+	string WaveSoundSet = "Emission_Wave_SoundSet";
+	string StartSoundSet = "Emission_Start_SoundSet";  // a distant boom when the warning begins
+	string CrowSoundSet = "Emission_Crow_SoundSet";
+
+	// ---- the brick KPK (mod KPK) beeps while its owner is not safe ----
+	string KpkClass = "KPK_Device";     // child classes count too; "" = no beeping
+	bool KpkNeedsPower = true;          // only with a charged battery
+	string KpkBeepSoundSet = "KPK_beep1_SoundSet";
+	float KpkBeepIntervalWarning = 3.0; // seconds between beeps in the warning
+	float KpkBeepIntervalActive = 1.2;  // ... while it rises / peaks
+
+	bool LogToConsole = true;
+
+	void Clamp()
+	{
+		RestartMinutes = Math.Max(10, RestartMinutes);
+		ChancePerRestart = Math.Clamp(ChancePerRestart, 0, 1);
+		EarliestMinute = Math.Max(0, EarliestMinute);
+		LatestMinutesBeforeRestart = Math.Max(0, LatestMinutesBeforeRestart);
+		MiddleWeight = ClampI(MiddleWeight, 1, 6);
+		WarningSeconds = Math.Max(5, WarningSeconds);
+		RiseSeconds = Math.Max(1, RiseSeconds);
+		PeakSeconds = Math.Max(5, PeakSeconds);
+		FadeSeconds = Math.Max(1, FadeSeconds);
+		TickSeconds = Math.Clamp(TickSeconds, 0.25, 5);
+		RoofCheckHeight = Math.Clamp(RoofCheckHeight, 3, 200);
+		RoofSideRays = ClampI(RoofSideRays, 0, 8);
+		RoofSideAngle = Math.Clamp(RoofSideAngle, 5, 80);
+		RoofSideRaysNeeded = ClampI(RoofSideRaysNeeded, 0, RoofSideRays);
+		WaveIntervalMin = Math.Max(3, WaveIntervalMin);
+		WaveIntervalMax = Math.Max(WaveIntervalMin, WaveIntervalMax);
+		KnockoutChance = Math.Clamp(KnockoutChance, 0, 1);
+		MinHealth = Math.Clamp(MinHealth, 1, 100);
+		Overcast = Math.Clamp(Overcast, 0, 1);
+		Fog = Math.Clamp(Fog, 0, 1);
+		EffectsStrength = Math.Clamp(EffectsStrength, 0, 2);
+		SkyRed = Math.Clamp(SkyRed, 0, 2);
+		ShelterEffects = Math.Clamp(ShelterEffects, 0, 1);
+		ShakeStrength = Math.Clamp(ShakeStrength, 0, 3);
+		CrowsCount = ClampI(CrowsCount, 0, 30);
+		KpkBeepIntervalWarning = Math.Max(0.3, KpkBeepIntervalWarning);
+		KpkBeepIntervalActive = Math.Max(0.3, KpkBeepIntervalActive);
+	}
+
+	static int ClampI(int v, int lo, int hi)
+	{
+		if (v < lo)
+			return lo;
+		if (v > hi)
+			return hi;
+		return v;
+	}
+
+	float PhaseSeconds(int phase)
+	{
+		switch (phase)
+		{
+			case EmissionPhase.WARNING: return WarningSeconds;
+			case EmissionPhase.RISING: return RiseSeconds;
+			case EmissionPhase.PEAK: return PeakSeconds;
+			case EmissionPhase.FADING: return FadeSeconds;
+		}
+		return 0;
+	}
+
+	// ---------------------------------------------------------------- file
+	static const string DIR = "$profile:Emissions";
+	static const string FILE = "$profile:Emissions/settings.json";
+
+	static ref EmissionSettings s_Instance;
+
+	// On the server: the file. On a client: the copy received from the server (EmissionMsg.CONFIG).
+	static EmissionSettings Get()
+	{
+		if (!s_Instance)
+			s_Instance = new EmissionSettings();
+		return s_Instance;
+	}
+
+	static void SetClientCopy(EmissionSettings s)
+	{
+		s.Clamp();
+		s_Instance = s;
+	}
+
+	static EmissionSettings Load()
+	{
+		if (!FileExist(DIR))
+			MakeDirectory(DIR);
+
+		EmissionSettings s = new EmissionSettings();
+		string err;
+		if (FileExist(FILE))
+		{
+			if (!JsonFileLoader<EmissionSettings>.LoadFile(FILE, s, err))
+			{
+				// the broken file is left as it is, so the admin can fix it
+				Print("[Emissions] !!! settings.json is broken, defaults are used: " + err);
+				s = new EmissionSettings();
+				s.Clamp();
+			}
+			else
+			{
+				s.Clamp();
+				// rewrite: new fields of an update appear in the file
+				JsonFileLoader<EmissionSettings>.SaveFile(FILE, s, err);
+			}
+		}
+		else
+		{
+			JsonFileLoader<EmissionSettings>.SaveFile(FILE, s, err);
+			Print("[Emissions] settings.json created");
+		}
+		s_Instance = s;
+		return s;
+	}
+};

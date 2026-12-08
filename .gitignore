@@ -1,0 +1,6 @@
+*.pbo
+*.bisign
+*.bikey
+*.biprivatekey
+@Emissions/
+source/preview/*.wav
