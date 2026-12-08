@@ -101,6 +101,7 @@ class CfgSoundSets
 	class Emission_Hum_SoundSet: Emission_SoundSet_Base
 	{
 		soundShaders[] = {"Emission_Hum_Shader"};
+		volumeFactor = 0.5;
 		loop = 1;
 	};
 	class Emission_Roar_SoundSet: Emission_SoundSet_Base

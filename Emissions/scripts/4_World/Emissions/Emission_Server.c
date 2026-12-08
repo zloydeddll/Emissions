@@ -23,6 +23,8 @@ class Emission_Server
 	// reused by the ray checks (no allocation per ray)
 	protected ref set<Object> m_RayHits = new set<Object>();
 	protected ref array<Man> m_Players = new array<Man>();
+	// seconds each player (by id) spent outside during the rise and the peak
+	protected ref map<string, float> m_Exposed = new map<string, float>();
 
 	static Emission_Server Get()
 	{
@@ -140,7 +142,7 @@ class Emission_Server
 		if (m_PhaseTime >= m_Settings.PhaseSeconds(m_Phase))
 		{
 			if (m_Phase == EmissionPhase.FADING)
-				Finish();
+				Finish(true);
 			else
 				SetPhase(m_Phase + 1);
 		}
@@ -157,11 +159,14 @@ class Emission_Server
 		return true;
 	}
 
-	// ends at once (the /emission stop command) or after the fading
-	void Finish()
+	// ends at once (the /emission kill command, no knockouts) or after the fading (natural = true)
+	void Finish(bool natural = false)
 	{
 		if (m_Phase == EmissionPhase.IDLE)
 			return;
+		if (natural)
+			KnockoutAfter();
+		m_Exposed.Clear();
 		Log("emission ends, waves: " + m_WaveCount.ToString());
 		WeatherOut();
 		SetPhase(EmissionPhase.IDLE);
@@ -195,7 +200,10 @@ class Emission_Server
 		m_Phase = phase;
 		m_PhaseTime = 0;
 		if (phase == EmissionPhase.WARNING)
+		{
 			m_WaveCount = 0;
+			m_Exposed.Clear();
+		}
 		if (phase == EmissionPhase.PEAK)
 			m_NextWaveAt = m_Settings.FirstWaveSeconds;
 		if (phase != EmissionPhase.IDLE)
@@ -216,12 +224,21 @@ class Emission_Server
 			BroadcastWave();
 		}
 
-		// shock grows through the rise, full at the peak, gone in the fading
+		// shock and damage grow through the rise, full at the peak, gone in the fading
 		float shockRate = 0;
+		float healthRate = 0;
 		if (m_Phase == EmissionPhase.RISING)
-			shockRate = m_Settings.ShockPerSecondRise * Math.Clamp(m_PhaseTime / m_Settings.RiseSeconds, 0, 1);
+		{
+			float k = Math.Clamp(m_PhaseTime / m_Settings.RiseSeconds, 0, 1);
+			shockRate = m_Settings.ShockPerSecondRise * k;
+			healthRate = m_Settings.HealthPerSecondRise * k;
+		}
 		else if (m_Phase == EmissionPhase.PEAK)
+		{
 			shockRate = m_Settings.ShockPerSecondPeak;
+			healthRate = m_Settings.HealthPerSecondPeak;
+		}
+		bool exposing = m_Phase == EmissionPhase.RISING || m_Phase == EmissionPhase.PEAK;
 
 		RefreshPlayers();
 		foreach (Man m : m_Players)
@@ -235,20 +252,52 @@ class Emission_Server
 			if (safe)
 				continue;
 
-			if (shockRate > 0)
-				p.AddHealth("", "Shock", -shockRate * dt);
+			if (exposing && p.GetIdentity())
+			{
+				string id = p.GetIdentity().GetId();
+				m_Exposed.Set(id, m_Exposed.Get(id) + dt);
+			}
 
-			if (m_Phase == EmissionPhase.PEAK && m_Settings.HealthPerSecondPeak > 0)
-				Hurt(p, m_Settings.HealthPerSecondPeak * dt);
-
+			float shock = shockRate * dt;
+			float dmg = healthRate * dt;
 			if (wave)
 			{
-				if (Math.RandomFloat01() < m_Settings.KnockoutChance)
-					p.SetHealth("", "Shock", 0);    // knocked out at once
-				else
-					p.AddHealth("", "Shock", -m_Settings.WaveShock);
+				shock += m_Settings.WaveShock;
+				dmg += m_Settings.WaveHealth;
 			}
+			// no knockout during the emission: the shock stops at MinShockDuring
+			if (shock > 0)
+			{
+				float cur = p.GetHealth("", "Shock");
+				shock = Math.Min(shock, cur - m_Settings.MinShockDuring);
+				if (shock > 0)
+					p.AddHealth("", "Shock", -shock);
+			}
+			if (dmg > 0)
+				Hurt(p, dmg);
 		}
+	}
+
+	// after the end: whoever stayed outside long enough may fall unconscious (one roll each)
+	protected void KnockoutAfter()
+	{
+		if (m_Settings.KnockoutChance <= 0)
+			return;
+		int count = 0;
+		RefreshPlayers();
+		foreach (Man m : m_Players)
+		{
+			PlayerBase p = PlayerBase.Cast(m);
+			if (!p || !p.IsAlive() || !p.GetIdentity())
+				continue;
+			if (m_Exposed.Get(p.GetIdentity().GetId()) < m_Settings.KnockoutExposedSeconds)
+				continue;
+			if (Math.RandomFloat01() >= m_Settings.KnockoutChance)
+				continue;
+			p.SetHealth("", "Shock", 0);
+			count++;
+		}
+		Log("knocked out after the end: " + count.ToString());
 	}
 
 	protected void Hurt(PlayerBase p, float dmg)

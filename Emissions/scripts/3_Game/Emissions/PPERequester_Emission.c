@@ -21,12 +21,12 @@ class PPERequester_Emission extends PPERequester_GameplayBase
 
 	protected void Apply()
 	{
-		// colour multiplier per channel: green and blue go down, red stays; the flash lifts red over 1
-		float r = 1 + 0.25 * m_Flash;
-		float g = 1 - 0.38 * m_Red - 0.08 * m_Pulse * m_Red;
-		float b = 1 - 0.50 * m_Red - 0.08 * m_Pulse * m_Red;
-		g = Math.Clamp(g, 0.2, 1);
-		b = Math.Clamp(b, 0.15, 1);
+		// colour multiplier per channel: green and blue go far down, red goes up; the flash lifts red more
+		float r = 1 + 0.2 * m_Red + 0.25 * m_Flash;
+		float g = 1 - 0.80 * m_Red - 0.08 * m_Pulse * m_Red;
+		float b = 1 - 0.90 * m_Red - 0.06 * m_Pulse * m_Red;
+		g = Math.Clamp(g, 0.1, 1);
+		b = Math.Clamp(b, 0.06, 1);
 		SetTargetValueColor(PostProcessEffectType.Glow, PPEGlow.PARAM_COLORIZATIONCOLOR, {r, g, b, 0.0}, LAYER, PPOperators.MULTIPLICATIVE);
 
 		float ab = 0.15 * m_Red * m_Pulse + 0.7 * m_Flash;

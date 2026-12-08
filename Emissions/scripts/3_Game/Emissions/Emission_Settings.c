@@ -2,7 +2,7 @@
 // Missing fields keep their defaults, so the file can be shortened by hand.
 class EmissionSettings
 {
-	int Version = 1;
+	int Version = 2;
 	bool Enabled = true;                // false: no emission by schedule (the /emission command still works)
 
 	// ---- schedule: at most one emission per restart, at a random moment ----
@@ -30,12 +30,17 @@ class EmissionSettings
 	// ---- what happens outside ----
 	float ShockPerSecondRise = 1.0;     // shock damage per second while it rises (grows to this)
 	float ShockPerSecondPeak = 3.0;     // ... during the peak
+	float MinShockDuring = 40;          // during the emission shock health never drops below this (vanilla knocks out at 25)
+	float HealthPerSecondRise = 0.15;   // health damage per second while it rises (grows to this)
+	float HealthPerSecondPeak = 0.4;    // ... during the peak
 	float FirstWaveSeconds = 6;         // the first blast wave this many seconds into the peak
 	float WaveIntervalMin = 15;         // then a wave every so many seconds (random in between)
 	float WaveIntervalMax = 35;
-	float WaveShock = 30;               // shock of one wave (vanilla: unconscious when shock health drops to 25)
-	float KnockoutChance = 0.35;        // chance that a wave knocks an unsheltered player out at once
-	float HealthPerSecondPeak = 0;      // health damage per second during the peak, 0 = none
+	float WaveShock = 25;               // shock of one wave (MinShockDuring still holds)
+	float WaveHealth = 5;               // health damage of one wave
+	// knockout only AFTER the emission ends: whoever stayed outside long enough rolls this chance once
+	float KnockoutChance = 0.5;
+	float KnockoutExposedSeconds = 20;  // seconds outside during the rise and the peak needed for the roll
 	bool CanKill = false;               // false: health never goes below MinHealth from the emission
 	float MinHealth = 10;
 
@@ -60,8 +65,8 @@ class EmissionSettings
 	string KpkClass = "KPK_Device";     // child classes count too; "" = no beeping
 	bool KpkNeedsPower = true;          // only with a charged battery
 	string KpkBeepSoundSet = "KPK_beep1_SoundSet";
-	float KpkBeepIntervalWarning = 3.0; // seconds between beeps in the warning
-	float KpkBeepIntervalActive = 1.2;  // ... while it rises / peaks
+	float KpkBeepIntervalWarning = 2.0; // seconds between beeps in the warning
+	float KpkBeepIntervalActive = 0.5;  // ... from the rise on: a steady fast beeping
 
 	bool LogToConsole = true;
 
@@ -84,6 +89,8 @@ class EmissionSettings
 		WaveIntervalMin = Math.Max(3, WaveIntervalMin);
 		WaveIntervalMax = Math.Max(WaveIntervalMin, WaveIntervalMax);
 		KnockoutChance = Math.Clamp(KnockoutChance, 0, 1);
+		KnockoutExposedSeconds = Math.Max(0, KnockoutExposedSeconds);
+		MinShockDuring = Math.Clamp(MinShockDuring, 26, 100);
 		MinHealth = Math.Clamp(MinHealth, 1, 100);
 		WeatherOvercast = Math.Clamp(WeatherOvercast, 0, 1);
 		WeatherFog = Math.Clamp(WeatherFog, 0, 1);
@@ -92,8 +99,24 @@ class EmissionSettings
 		ShelterEffects = Math.Clamp(ShelterEffects, 0, 1);
 		ShakeStrength = Math.Clamp(ShakeStrength, 0, 3);
 		CrowsCount = ClampI(CrowsCount, 0, 30);
-		KpkBeepIntervalWarning = Math.Max(0.3, KpkBeepIntervalWarning);
-		KpkBeepIntervalActive = Math.Max(0.3, KpkBeepIntervalActive);
+		KpkBeepIntervalWarning = Math.Max(0.2, KpkBeepIntervalWarning);
+		KpkBeepIntervalActive = Math.Max(0.2, KpkBeepIntervalActive);
+	}
+
+	// a file of an older version gets the new defaults of the fields whose meaning changed
+	void Migrate()
+	{
+		if (Version < 2)
+		{
+			EmissionSettings d = new EmissionSettings();
+			KnockoutChance = d.KnockoutChance;   // was a per-wave chance, now one roll after the end
+			WaveShock = d.WaveShock;
+			HealthPerSecondPeak = d.HealthPerSecondPeak;
+			KpkBeepIntervalWarning = d.KpkBeepIntervalWarning;
+			KpkBeepIntervalActive = d.KpkBeepIntervalActive;
+			Print("[Emissions] settings.json: updated to version 2 (knockout after the end, damage, faster KPK beep)");
+		}
+		Version = 2;
 	}
 
 	static int ClampI(int v, int lo, int hi)
@@ -155,6 +178,7 @@ class EmissionSettings
 			}
 			else
 			{
+				s.Migrate();
 				s.Clamp();
 				// rewrite: new fields of an update appear in the file
 				JsonFileLoader<EmissionSettings>.SaveFile(FILE, s, err);

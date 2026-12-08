@@ -1,6 +1,6 @@
 # Emission sounds, synthesised. Writes Emissions/data/sounds/*.ogg (numpy + ffmpeg with libvorbis).
-#   em_hum      looped low drone that swells through the whole emission
-#   em_roar     looped roaring wind / rumble of the rise and the peak
+#   em_hum      looped steady low drone through the whole emission (quiet)
+#   em_roar     looped deep rolling rumble of the rise and the peak
 #   em_wave     one blast wave: a crack and a long rolling rumble
 #   em_start    a distant boom when the warning begins
 #   em_crow1-3  crow caws (placeholders: real recordings sound better, see README)
@@ -45,16 +45,6 @@ def reverb(x, sec=2.0, mix=0.4, seed=1):
     return (1 - mix) * out + mix * y
 
 
-def loopify(x, fade_sec=1.5):
-    # the end crossfades into the start: no click when the game loops it
-    k = int(fade_sec * SR)
-    head = x[:k].copy()
-    body = x[k:].copy()
-    ramp = np.linspace(0, 1, k)
-    body[-k:] = body[-k:] * (1 - ramp) + head * ramp
-    return body
-
-
 def save(name, x, gain=0.9):
     x = x / (np.abs(x).max() + 1e-9) * gain
     pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16)
@@ -66,38 +56,57 @@ def save(name, x, gain=0.9):
     os.remove(tmp)
 
 
-def hum(sec=12.0):
-    x = t(sec + 1.5)
-    # two close low tones beat against each other, plus a slow sub
-    y = (np.sin(2 * np.pi * 41 * x) + 0.8 * np.sin(2 * np.pi * 43.3 * x) + 0.5 * np.sin(2 * np.pi * 27.5 * x)
-         + 0.25 * np.sin(2 * np.pi * 82.2 * x + 0.3 * np.sin(2 * np.pi * 0.2 * x)))
-    # breathing of the whole thing
-    y *= 0.75 + 0.25 * np.sin(2 * np.pi * x / (sec + 1.5) * 2)
-    rumble = band(rng.standard_normal(len(x)), 25, 140) * 1.5
-    y = np.tanh(0.9 * (y + rumble))
-    return loopify(y)
+def periodic_env(n, sec, depth, seed, max_cycles=6):
+    # a slow, smooth, random-looking swell that repeats exactly over the loop (no seam)
+    r = np.random.default_rng(seed)
+    x = np.arange(n) / n
+    e = np.zeros(n)
+    for c in range(1, max_cycles + 1):
+        e += r.uniform(0.3, 1.0) / c * np.sin(2 * np.pi * c * x + r.uniform(0, 2 * np.pi))
+    e = (e - e.min()) / (e.max() - e.min() + 1e-9)
+    return 1 - depth + depth * e
 
 
-def roar(sec=10.0):
-    x = t(sec + 1.5)
-    n = len(x)
-    noise = rng.standard_normal(n)
-    # wind: band noise whose centre wanders
-    wind = np.zeros(n); step = 4096
-    for i in range(0, n, step):
-        c = 500 + 350 * np.sin(2 * np.pi * i / n * 3) + 150 * np.sin(2 * np.pi * i / n * 7)
-        wind[i:i + step] = band(noise[i:i + step], c * 0.5, c * 1.8)
-    low = band(rng.standard_normal(n), 20, 120) * 3
-    gusts = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * x / (sec + 1.5) * 4))
-    y = wind * gusts + low
-    # a crackle like distant discharges
-    crack = np.zeros(n)
-    for _ in range(int(sec * 3)):
-        s = rng.integers(0, n - 4000)
-        m = rng.integers(400, 3000)
-        crack[s:s + m] += band(rng.standard_normal(m), 1500, 7000) * np.exp(-np.linspace(0, 8, m)) * rng.uniform(0.3, 1)
-    y = y + crack * 0.5
-    return loopify(np.tanh(0.7 * y / (np.abs(y).max() + 1e-9) * 2.5))
+def hum(sec=20.0):
+    # A steady low drone. Every tone has a whole number of cycles in the loop and the noise is filtered
+    # circularly (FFT over the whole loop), so the game can loop it with no seam. No two close tones:
+    # their beating was heard as a constant stutter in the first version.
+    n = int(SR * sec)
+    x = np.arange(n) / SR
+    y = np.sin(2 * np.pi * 38 * x) + 0.35 * np.sin(2 * np.pi * 76 * x) + 0.12 * np.sin(2 * np.pi * 114 * x)
+    noise = band(rng.standard_normal(n), 28, 110)
+    noise = noise / (np.abs(noise).max() + 1e-9)
+    y = y * 0.7 + noise * 0.6
+    y *= periodic_env(n, sec, 0.15, 3, 3)
+    return np.tanh(0.8 * y)
+
+
+def roar(sec=24.0):
+    # Deep rolling rumble of the emission: brown-ish noise below 160 Hz that swells slowly and unevenly,
+    # with a few soft thunder rolls far away. Seamless loop (circular filtering, wrapped rolls).
+    n = int(SR * sec)
+    base = band(rng.standard_normal(n), 18, 160)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    X = np.fft.rfft(base)
+    X[1:] /= np.sqrt(f[1:] / 18)          # tilt towards the lowest notes
+    base = np.fft.irfft(X, n)
+    base = base / (np.abs(base).max() + 1e-9)
+    base *= periodic_env(n, sec, 0.35, 5, 8)
+    mid = band(rng.standard_normal(n), 160, 420)
+    mid = mid / (np.abs(mid).max() + 1e-9) * periodic_env(n, sec, 0.6, 9, 5) * 0.18
+    y = base + mid
+    for i in range(4):
+        r = np.random.default_rng(40 + i)
+        m = int(SR * r.uniform(3.0, 5.0))
+        xx = np.arange(m) / SR
+        roll = band(r.standard_normal(m), 25, 220)
+        roll = roll / (np.abs(roll).max() + 1e-9)
+        env = (1 - np.exp(-xx * 2.5)) * np.exp(-xx * 0.9)
+        roll *= env * r.uniform(0.35, 0.6)
+        start = r.integers(0, n)
+        idx = (start + np.arange(m)) % n
+        y[idx] += roll
+    return np.tanh(1.2 * y / (np.abs(y).max() + 1e-9))
 
 
 def boom(sec, crack_amp, seed):
@@ -147,8 +156,8 @@ def crow(seed):
 
 
 os.makedirs(OUT, exist_ok=True)
-save("em_hum", hum(), 0.85)
-save("em_roar", roar(), 0.8)
+save("em_hum", hum(), 0.6)
+save("em_roar", roar(), 0.85)
 save("em_wave", boom(6.0, 1.0, 21), 0.95)
 save("em_start", distant(boom(7.0, 0.4, 33)), 0.8)
 for i, s in enumerate((101, 202, 303)):
