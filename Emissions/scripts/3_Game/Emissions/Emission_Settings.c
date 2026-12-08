@@ -54,12 +54,7 @@ class EmissionSettings
 	float SkyRed = 1.0;                 // how red the picture turns, 0 = not at all
 	float ShelterEffects = 0.45;        // under a roof the red and the shaking are weaker (share)
 	float ShakeStrength = 1.0;          // camera shaking, 0 = off
-	int CrowsCount = 8;                 // crows cawing around at the start of the warning
-	string HumSoundSet = "Emission_Hum_SoundSet";
-	string RoarSoundSet = "Emission_Roar_SoundSet";
-	string WaveSoundSet = "Emission_Wave_SoundSet";
-	string StartSoundSet = "Emission_Start_SoundSet";  // a distant boom when the warning begins
-	string CrowSoundSet = "Emission_Crow_SoundSet";
+	string HumSoundSet = "Emission_Hum_SoundSet";   // the only emission sound (plus the KPK beep)
 
 	// ---- the brick KPK (mod KPK) beeps while its owner is not safe ----
 	string KpkClass = "KPK_Device";     // child classes count too; "" = no beeping
@@ -98,9 +93,41 @@ class EmissionSettings
 		SkyRed = Math.Clamp(SkyRed, 0, 2);
 		ShelterEffects = Math.Clamp(ShelterEffects, 0, 1);
 		ShakeStrength = Math.Clamp(ShakeStrength, 0, 3);
-		CrowsCount = ClampI(CrowsCount, 0, 30);
 		KpkBeepIntervalWarning = Math.Max(0.2, KpkBeepIntervalWarning);
 		KpkBeepIntervalActive = Math.Max(0.2, KpkBeepIntervalActive);
+	}
+
+	// The client part, field by field: one long string (the whole json) breaks in a DayZ RPC
+	// ("String CORRUPTED"), short ones are fine.
+	void WriteClient(ScriptRPC rpc)
+	{
+		rpc.Write(WarningSeconds);
+		rpc.Write(RiseSeconds);
+		rpc.Write(PeakSeconds);
+		rpc.Write(FadeSeconds);
+		rpc.Write(EffectsStrength);
+		rpc.Write(SkyRed);
+		rpc.Write(ShelterEffects);
+		rpc.Write(ShakeStrength);
+		rpc.Write(HumSoundSet);
+		rpc.Write(KpkClass);
+		rpc.Write(KpkNeedsPower);
+		rpc.Write(KpkBeepSoundSet);
+		rpc.Write(KpkBeepIntervalWarning);
+		rpc.Write(KpkBeepIntervalActive);
+	}
+
+	bool ReadClient(ParamsReadContext ctx)
+	{
+		if (!ctx.Read(WarningSeconds) || !ctx.Read(RiseSeconds) || !ctx.Read(PeakSeconds) || !ctx.Read(FadeSeconds))
+			return false;
+		if (!ctx.Read(EffectsStrength) || !ctx.Read(SkyRed) || !ctx.Read(ShelterEffects) || !ctx.Read(ShakeStrength))
+			return false;
+		if (!ctx.Read(HumSoundSet) || !ctx.Read(KpkClass) || !ctx.Read(KpkNeedsPower) || !ctx.Read(KpkBeepSoundSet))
+			return false;
+		if (!ctx.Read(KpkBeepIntervalWarning) || !ctx.Read(KpkBeepIntervalActive))
+			return false;
+		return true;
 	}
 
 	// a file of an older version gets the new defaults of the fields whose meaning changed

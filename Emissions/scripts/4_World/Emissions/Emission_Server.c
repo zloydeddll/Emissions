@@ -426,11 +426,8 @@ class Emission_Server
 
 	protected void SendConfig(PlayerBase player)
 	{
-		string json;
-		JsonSerializer js = new JsonSerializer();
-		js.WriteToString(m_Settings, false, json);
 		ScriptRPC rpc = EmissionUtil.Begin(EmissionMsg.CONFIG);
-		rpc.Write(json);
+		m_Settings.WriteClient(rpc);
 		rpc.Send(player, EMISSION_RPC, true, player.GetIdentity());
 	}
 

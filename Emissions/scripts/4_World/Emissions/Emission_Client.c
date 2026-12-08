@@ -17,9 +17,6 @@ class Emission_Client
 
 	protected PPERequester_Emission m_PPE;
 	protected EffectSound m_Hum;
-	protected EffectSound m_Roar;
-
-	protected ref array<float> m_CrowTimes = new array<float>();   // warning phase time of each caw
 
 	// the brick KPK
 	protected float m_BeepTimer;
@@ -47,13 +44,8 @@ class Emission_Client
 	{
 		if (msg == EmissionMsg.CONFIG)
 		{
-			string json;
-			if (!ctx.Read(json))
-				return;
 			EmissionSettings s = new EmissionSettings();
-			string err;
-			JsonSerializer js = new JsonSerializer();
-			if (js.ReadFromString(s, json, err))
+			if (s.ReadClient(ctx))
 				EmissionSettings.SetClientCopy(s);
 			return;
 		}
@@ -74,35 +66,18 @@ class Emission_Client
 
 	protected void OnState(int phase, float time)
 	{
-		int old = m_Phase;
 		m_Phase = phase;
 		m_PhaseTime = time;
 		if (phase == EmissionPhase.IDLE)
 			return;     // Update() fades the effects out and stops them
 
 		m_Running = true;
-		if (phase == EmissionPhase.WARNING && old == EmissionPhase.IDLE)
-		{
-			EmissionSettings s = EmissionSettings.Get();
-			// a distant boom and the crows, only for those who saw the beginning
-			if (time < 5)
-				Play2D(s.StartSoundSet, 1.0);
-			m_CrowTimes.Clear();
-			float window = Math.Min(30, s.WarningSeconds * 0.6);
-			for (int i = 0; i < s.CrowsCount; i++)
-			{
-				float at = Math.RandomFloatInclusive(1, window);
-				if (at > time)
-					m_CrowTimes.Insert(at);
-			}
-		}
 	}
 
 	protected void OnWave()
 	{
 		m_Flash = 1;
 		EmissionSettings s = EmissionSettings.Get();
-		Play2D(s.WaveSoundSet, 1.0);
 		PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
 		if (!player)
 			return;
@@ -140,7 +115,6 @@ class Emission_Client
 		// targets of this moment
 		float red = 0;
 		float hum = 0;
-		float roar = 0;
 		float shake = 0;
 		switch (m_Phase)
 		{
@@ -150,19 +124,16 @@ class Emission_Client
 				break;
 			case EmissionPhase.RISING:
 				hum = 0.7 + 0.3 * k;
-				roar = 0.8 * k;
 				red = 0.12 + 0.88 * k;
 				shake = 0.35 * k;
 				break;
 			case EmissionPhase.PEAK:
 				hum = 1;
-				roar = 0.85 + 0.15 * Math.Sin(m_Time * 0.7);
 				red = 1;
 				shake = 0.35 + 0.1 * Math.Sin(m_Time * 1.3);
 				break;
 			case EmissionPhase.FADING:
 				hum = 1 - k;
-				roar = 0.8 * (1 - k) * (1 - k);
 				red = 1 - k;
 				shake = 0.3 * (1 - k) * (1 - k);
 				break;
@@ -180,12 +151,10 @@ class Emission_Client
 		m_Flash = Math.Max(0, m_Flash - dt * 0.8);
 
 		UpdatePPE(s, m_Red * s.SkyRed, 0.5 + 0.5 * Math.Sin(m_Time * 2.0), m_Flash);
-		UpdateSounds(s, hum, roar, dt);
+		UpdateSounds(s, hum, dt);
 
 		if (player && player.IsAlive())
 		{
-			UpdateCrows(s, player);
-
 			m_ShakeTimer -= dt;
 			if (shake > 0.01 && m_ShakeTimer <= 0)
 			{
@@ -218,7 +187,7 @@ class Emission_Client
 		m_PPE.SetValues(red * s.EffectsStrength, pulse, flash * s.EffectsStrength);
 	}
 
-	protected void UpdateSounds(EmissionSettings s, float hum, float roar, float dt)
+	protected void UpdateSounds(EmissionSettings s, float hum, float dt)
 	{
 		// the volume is set four times a second, not every frame
 		m_VolumeTimer -= dt;
@@ -226,7 +195,6 @@ class Emission_Client
 			return;
 		m_VolumeTimer = 0.25;
 		m_Hum = Loop(m_Hum, s.HumSoundSet, hum);
-		m_Roar = Loop(m_Roar, s.RoarSoundSet, roar);
 	}
 
 	// starts a looped 2D sound when needed, sets its volume, stops it at zero
@@ -246,25 +214,6 @@ class Emission_Client
 		if (snd)
 			snd.SetSoundVolume(volume);
 		return snd;
-	}
-
-	protected void UpdateCrows(EmissionSettings s, PlayerBase player)
-	{
-		if (m_Phase != EmissionPhase.WARNING || m_CrowTimes.Count() == 0 || s.CrowSoundSet == "")
-			return;
-		for (int i = m_CrowTimes.Count() - 1; i >= 0; i--)
-		{
-			if (m_PhaseTime < m_CrowTimes[i])
-				continue;
-			m_CrowTimes.Remove(i);
-			// somewhere up in the trees around
-			float a = Math.RandomFloat(0, Math.PI2);
-			float d = Math.RandomFloatInclusive(20, 60);
-			vector pos = player.GetPosition() + Vector(Math.Sin(a) * d, Math.RandomFloatInclusive(6, 15), Math.Cos(a) * d);
-			EffectSound crow = SEffectManager.PlaySound(s.CrowSoundSet, pos);
-			if (crow)
-				crow.SetSoundAutodestroy(true);
-		}
 	}
 
 	// the brick beeps softly while its owner is not under a roof; silent once the server says "safe"
@@ -336,10 +285,8 @@ class Emission_Client
 		m_Running = false;
 		m_Red = 0;
 		m_Flash = 0;
-		m_CrowTimes.Clear();
 		if (m_PPE)
 			m_PPE.Stop();
 		m_Hum = Loop(m_Hum, "", 0);
-		m_Roar = Loop(m_Roar, "", 0);
 	}
 };
