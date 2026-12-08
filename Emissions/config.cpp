@@ -52,13 +52,20 @@ class CfgMods
 	};
 };
 
-// The only sound of the mod: the hum (source/gen_sounds.py). The KPK beep comes from the KPK mod.
-// The sound set name can be replaced in settings.json (HumSoundSet).
+// Sounds: the hum (source/gen_sounds.py) and the rumble (source/make_rumble.py). The KPK beep comes from
+// the KPK mod. Sound set names can be replaced in settings.json (HumSoundSet, RumbleSoundSet).
 class CfgSoundShaders
 {
 	class Emission_Hum_Shader
 	{
 		samples[] = {{"Emissions\data\sounds\em_hum", 1}};
+		range = 60;
+		volume = 1;
+	};
+	// made from CC0 thunder recordings, see source/rumble_src/LICENSES.md
+	class Emission_Rumble_Shader
+	{
+		samples[] = {{"Emissions\data\sounds\em_rumble", 1}};
 		range = 60;
 		volume = 1;
 	};
@@ -71,6 +78,16 @@ class CfgSoundSets
 	{
 		soundShaders[] = {"Emission_Hum_Shader"};
 		volumeFactor = 0.5;
+		frequencyFactor = 1.0;
+		spatial = 0;
+		doppler = 0;
+		loop = 1;
+	};
+	// the rolling thunder of the emission itself (from the rise to the fading)
+	class Emission_Rumble_SoundSet
+	{
+		soundShaders[] = {"Emission_Rumble_Shader"};
+		volumeFactor = 1.0;
 		frequencyFactor = 1.0;
 		spatial = 0;
 		doppler = 0;

@@ -17,6 +17,7 @@ class Emission_Client
 
 	protected PPERequester_Emission m_PPE;
 	protected EffectSound m_Hum;
+	protected EffectSound m_Rumble;
 
 	// the brick KPK
 	protected float m_BeepTimer;
@@ -115,6 +116,7 @@ class Emission_Client
 		// targets of this moment
 		float red = 0;
 		float hum = 0;
+		float rumble = 0;
 		float shake = 0;
 		switch (m_Phase)
 		{
@@ -124,16 +126,19 @@ class Emission_Client
 				break;
 			case EmissionPhase.RISING:
 				hum = 0.7 + 0.3 * k;
+				rumble = k;
 				red = 0.12 + 0.88 * k;
 				shake = 0.35 * k;
 				break;
 			case EmissionPhase.PEAK:
 				hum = 1;
+				rumble = 1;
 				red = 1;
 				shake = 0.35 + 0.1 * Math.Sin(m_Time * 1.3);
 				break;
 			case EmissionPhase.FADING:
 				hum = 1 - k;
+				rumble = (1 - k) * (1 - k);
 				red = 1 - k;
 				shake = 0.3 * (1 - k) * (1 - k);
 				break;
@@ -151,7 +156,7 @@ class Emission_Client
 		m_Flash = Math.Max(0, m_Flash - dt * 0.8);
 
 		UpdatePPE(s, m_Red * s.SkyRed, 0.5 + 0.5 * Math.Sin(m_Time * 2.0), m_Flash);
-		UpdateSounds(s, hum, dt);
+		UpdateSounds(s, hum, rumble, dt);
 
 		if (player && player.IsAlive())
 		{
@@ -187,7 +192,7 @@ class Emission_Client
 		m_PPE.SetValues(red * s.EffectsStrength, pulse, flash * s.EffectsStrength);
 	}
 
-	protected void UpdateSounds(EmissionSettings s, float hum, float dt)
+	protected void UpdateSounds(EmissionSettings s, float hum, float rumble, float dt)
 	{
 		// the volume is set four times a second, not every frame
 		m_VolumeTimer -= dt;
@@ -195,6 +200,7 @@ class Emission_Client
 			return;
 		m_VolumeTimer = 0.25;
 		m_Hum = Loop(m_Hum, s.HumSoundSet, hum);
+		m_Rumble = Loop(m_Rumble, s.RumbleSoundSet, rumble);
 	}
 
 	// starts a looped 2D sound when needed, sets its volume, stops it at zero
@@ -243,17 +249,34 @@ class Emission_Client
 	{
 		m_Items.Clear();
 		player.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, m_Items);
+		EntityAI inHands = player.GetHumanInventory().GetEntityInHands();
+		if (inHands)
+			m_Items.Insert(inHands);    // checked like the KPK mod does: hands are looked at separately
 		foreach (EntityAI item : m_Items)
 		{
 			if (!item || item == player || !item.IsKindOf(s.KpkClass) || item.IsRuined())
 				continue;
-			if (s.KpkNeedsPower)
-			{
-				ComponentEnergyManager em = item.GetCompEM();
-				if (em && !em.CanWork())
-					continue;
-			}
+			if (s.KpkNeedsPower && !Emission_HasCharge(item))
+				continue;
 			return true;
+		}
+		return false;
+	}
+
+	// a 9V battery with energy attached. Not GetCompEM().CanWork(): on a client that is the last value
+	// the server sent, and it stays false while the KPK radio is switched off.
+	protected bool Emission_HasCharge(EntityAI item)
+	{
+		if (!item.GetInventory())
+			return false;
+		int n = item.GetInventory().AttachmentCount();
+		for (int i = 0; i < n; i++)
+		{
+			EntityAI att = item.GetInventory().GetAttachmentFromIndex(i);
+			if (!att || !att.IsKindOf("Battery9V") || att.IsRuined())
+				continue;
+			if (!att.GetCompEM() || att.GetCompEM().GetEnergy() > 0)
+				return true;
 		}
 		return false;
 	}
@@ -288,5 +311,6 @@ class Emission_Client
 		if (m_PPE)
 			m_PPE.Stop();
 		m_Hum = Loop(m_Hum, "", 0);
+		m_Rumble = Loop(m_Rumble, "", 0);
 	}
 };

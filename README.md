@@ -95,11 +95,15 @@
 | `KpkClass` | `KPK_Device` | какой КПК пищит (и его наследники). `""` = никакой |
 | `KpkNeedsPower` | true | пищит только с заряженной батарейкой |
 | `KpkBeepIntervalWarning` / `KpkBeepIntervalActive` | 2 / 0.5 | как часто пищит: в предупреждении / с начала нарастания (часто и постоянно) |
-| `HumSoundSet` / `KpkBeepSoundSet` | свои | звуки можно заменить на любые sound set из других модов |
+| `HumSoundSet` / `RumbleSoundSet` / `KpkBeepSoundSet` | свои | звуки можно заменить на любые sound set из других модов |
 
 ## Звуки
 
-Звуков у мода два: гул (`Emissions/data/sounds/em_hum.ogg`, синтезирован скриптом `source/gen_sounds.py`) и писк КПК, который берётся из самого мода KPK (`KPK_beep1_SoundSet`). Гул можно заменить своей записью (`.ogg`, моно, бесшовная петля) поверх `em_hum.ogg`.
+- **Гул** (`em_hum.ogg`, синтезирован `source/gen_sounds.py`): с начала предупреждения до конца.
+- **Рокот** (`em_rumble.ogg`): с нарастания до конца. Собран скриптом `source/make_rumble.py` из настоящих записей грома с лицензией CC0 (источники в `source/rumble_src/LICENSES.md`).
+- **Писк КПК** берётся из мода KPK (`KPK_beep1_SoundSet`).
+
+Любой звук можно заменить своей записью (`.ogg`, моно, бесшовная петля) поверх файла или другим sound set в `settings.json`.
 
 ## Производительность
 

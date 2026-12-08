@@ -54,11 +54,12 @@ class EmissionSettings
 	float SkyRed = 1.0;                 // how red the picture turns, 0 = not at all
 	float ShelterEffects = 0.45;        // under a roof the red and the shaking are weaker (share)
 	float ShakeStrength = 1.0;          // camera shaking, 0 = off
-	string HumSoundSet = "Emission_Hum_SoundSet";   // the only emission sound (plus the KPK beep)
+	string HumSoundSet = "Emission_Hum_SoundSet";       // the hum, from the warning to the end
+	string RumbleSoundSet = "Emission_Rumble_SoundSet"; // rolling thunder, from the rise to the end
 
 	// ---- the brick KPK (mod KPK) beeps while its owner is not safe ----
 	string KpkClass = "KPK_Device";     // child classes count too; "" = no beeping
-	bool KpkNeedsPower = true;          // only with a charged battery
+	bool KpkNeedsPower = true;          // only with a charged 9V battery attached
 	string KpkBeepSoundSet = "KPK_beep1_SoundSet";
 	float KpkBeepIntervalWarning = 2.0; // seconds between beeps in the warning
 	float KpkBeepIntervalActive = 0.5;  // ... from the rise on: a steady fast beeping
@@ -110,6 +111,7 @@ class EmissionSettings
 		rpc.Write(ShelterEffects);
 		rpc.Write(ShakeStrength);
 		rpc.Write(HumSoundSet);
+		rpc.Write(RumbleSoundSet);
 		rpc.Write(KpkClass);
 		rpc.Write(KpkNeedsPower);
 		rpc.Write(KpkBeepSoundSet);
@@ -123,7 +125,7 @@ class EmissionSettings
 			return false;
 		if (!ctx.Read(EffectsStrength) || !ctx.Read(SkyRed) || !ctx.Read(ShelterEffects) || !ctx.Read(ShakeStrength))
 			return false;
-		if (!ctx.Read(HumSoundSet) || !ctx.Read(KpkClass) || !ctx.Read(KpkNeedsPower) || !ctx.Read(KpkBeepSoundSet))
+		if (!ctx.Read(HumSoundSet) || !ctx.Read(RumbleSoundSet) || !ctx.Read(KpkClass) || !ctx.Read(KpkNeedsPower) || !ctx.Read(KpkBeepSoundSet))
 			return false;
 		if (!ctx.Read(KpkBeepIntervalWarning) || !ctx.Read(KpkBeepIntervalActive))
 			return false;
